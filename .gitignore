@@ -176,5 +176,14 @@ fabric.properties
 
 # Project-specific stuff
 test*/
+!/tests/
 data/*
 .vscode/
+
+# Local STARBench datasets and render output
+/starbench_data
+/starbench_tasks
+/pilot/
+/artifacts/
+/Output/
+/virtualhome/demo/pose_replay/Output/

@@ -1,6 +1,7 @@
 
 import base64
 import collections
+import math
 import time
 import io
 import json
@@ -173,6 +174,23 @@ class UnityCommunication(object):
                 })]
             })
         return response['success']
+
+    def move_character_pose(self, char_index, position, yaw_degrees):
+        """Warp to Unity world XYZ and set the root yaw about +Y. Return the live root transform."""
+        x, y, z = position
+        if not all(math.isfinite(value) for value in (x, y, z, yaw_degrees)):
+            raise ValueError("Character pose must be finite")
+        config = {"char_index": char_index, "character_position": {"x": x, "y": y, "z": z}}
+        response = self.post_command({
+            "id": str(time.time()), "action": "move_character",
+            "stringParams": [json.dumps(config), str(yaw_degrees)],
+        })
+        if not response["success"]:
+            raise RuntimeError(f"Unity could not apply character pose {position}: {response.get('message')}")
+        pose = json.loads(response["message"] or "null")
+        if not isinstance(pose, dict) or not {"root_position", "root_rotation"} <= pose.keys():
+            raise RuntimeError("The simulator must support root pose playback")
+        return pose
 
     def check(self, script_lines):
         response = self.post_command({'id': str(time.time()), 'action': 'check_script', 'stringParams': script_lines})
@@ -513,9 +531,9 @@ class UnityCommunication(object):
 def _decode_image(img_string):
     img_bytes = base64.b64decode(img_string)
     if 'PNG' == img_bytes[1:4]:
-        img_file = cv2.imdecode(np.fromstring(img_bytes, np.uint8), cv2.IMREAD_COLOR)
+        img_file = cv2.imdecode(np.frombuffer(img_bytes, np.uint8), cv2.IMREAD_COLOR)
     else:
-        img_file = cv2.imdecode(np.fromstring(img_bytes, np.uint8), cv2.IMREAD_ANYDEPTH+cv2.IMREAD_ANYCOLOR)
+        img_file = cv2.imdecode(np.frombuffer(img_bytes, np.uint8), cv2.IMREAD_ANYDEPTH+cv2.IMREAD_ANYCOLOR)
     return img_file
 
 
